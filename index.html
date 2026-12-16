@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hacker of Helper? – Cyberquiz</title>
+<meta name="description" content="Test je kennis over cybercrime en cyberveiligheid. Ben jij een hacker of een helper?">
+<style>
+  :root {
+    --bg: #0a0f14;
+    --panel: #111a22;
+    --line: #1f2e3a;
+    --text: #e6f1f7;
+    --muted: #8aa1b1;
+    --green: #39ff88;
+    --red: #ff4d6d;
+    --blue: #3ec7ff;
+    --gold: #ffcc4d;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+  .mono { font-family: "Consolas", "Courier New", monospace; }
+
+  /* Matrix-achtergrond */
+  #matrix { position: fixed; inset: 0; z-index: 0; opacity: .18; pointer-events: none; }
+
+  .screen { display: none; position: relative; z-index: 1; width: 100%; max-width: 680px; }
+  .screen.active { display: block; animation: fadeIn .45s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Start */
+  .tag { display: inline-block; font-size: .75rem; color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: 4px 12px; margin-bottom: 18px; }
+  h1 { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.05; margin-bottom: 14px; }
+  h1 .hacker { color: var(--red); }
+  h1 .helper { color: var(--green); }
+  .lead { color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
+  .rules { list-style: none; display: grid; gap: 10px; margin-bottom: 28px; }
+  .rules li { display: flex; gap: 12px; align-items: center; background: #0d151c; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: .95rem; }
+  .rules .ico { font-size: 1.2rem; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--green); color: #04140b; font-weight: 800; font-size: 1.05rem;
+    border: none; border-radius: 12px; padding: 14px 28px; cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+    box-shadow: 0 0 0 0 rgba(57,255,136,.5);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(57,255,136,.25); }
+  .btn:active { transform: translateY(0); }
+  .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .btn.full { width: 100%; }
+
+  /* Quiz */
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: .9rem; color: var(--muted); }
+  .score-pill { color: var(--gold); font-weight: 700; }
+  .progress { height: 8px; background: #0d151c; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+  .progress .bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--green)); transition: width .4s ease; }
+  .timer { height: 4px; background: #0d151c; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
+  .timer .bar { height: 100%; width: 100%; background: var(--gold); }
+  .topic { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; color: var(--blue); margin-bottom: 8px; }
+  .question { font-size: clamp(1.2rem, 4.2vw, 1.5rem); line-height: 1.35; margin-bottom: 22px; font-weight: 700; }
+  .answers { display: grid; gap: 12px; }
+  .answer {
+    display: flex; align-items: center; gap: 14px; text-align: left;
+    background: #0d151c; color: var(--text); border: 2px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; font-size: 1rem; cursor: pointer; transition: border-color .15s, transform .15s, background .15s;
+  }
+  .answer:hover:not(:disabled) { border-color: var(--blue); transform: translateX(4px); }
+  .answer .letter { flex: 0 0 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--line); font-weight: 800; }
+  .answer.correct { border-color: var(--green); background: rgba(57,255,136,.1); }
+  .answer.correct .letter { background: var(--green); color: #04140b; }
+  .answer.wrong { border-color: var(--red); background: rgba(255,77,109,.1); animation: shake .4s; }
+  .answer.wrong .letter { background: var(--red); }
+  .answer:disabled { cursor: default; }
+  @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .feedback { display: none; margin-top: 20px; padding: 16px; border-radius: 12px; border-left: 4px solid; line-height: 1.5; }
+  .feedback.show { display: block; animation: fadeIn .3s ease; }
+  .feedback.good { border-color: var(--green); background: rgba(57,255,136,.08); }
+  .feedback.bad { border-color: var(--red); background: rgba(255,77,109,.08); }
+  .feedback strong { display: block; margin-bottom: 4px; }
+  #nextBtn { display: none; margin-top: 18px; }
+  #nextBtn.show { display: inline-flex; }
+
+  /* Uitslag */
+  #result { text-align: center; }
+  .badge { font-size: 4.5rem; margin-bottom: 8px; }
+  .big-score { font-size: 3.2rem; font-weight: 900; }
+  .big-score span { color: var(--muted); font-size: 1.6rem; }
+  .verdict { font-size: 1.5rem; font-weight: 800; margin: 8px 0 12px; }
+  .tips { text-align: left; margin: 24px 0; background: #0d151c; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .tips h3 { font-size: 1rem; margin-bottom: 10px; color: var(--green); }
+  .tips ul { padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  footer { margin-top: 18px; font-size: .75rem; color: var(--muted); text-align: center; }
+
+  /* Confetti */
+  .confetti { position: fixed; top: -10px; width: 10px; height: 14px; z-index: 5; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  @media (max-width: 480px) {
+    .card { padding: 24px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<!-- START -->
+<section id="start" class="screen active" aria-label="Start">
+  <div class="card">
+    <span class="tag mono">&gt; cyberquiz_v1.0</span>
+    <h1><span class="hacker">Hacker</span> of <span class="helper">Helper?</span></h1>
+    <p class="lead">Weet jij wat cybercrime is, wat de gevolgen zijn en hoe je jezelf beschermt? Beantwoord 10 vragen en ontdek of jij een echte cyberhelper bent.</p>
+    <ul class="rules">
+      <li><span class="ico">❓</span> 10 vragen over cybercrime en cyberveiligheid</li>
+      <li><span class="ico">⏱️</span> 20 seconden per vraag</li>
+      <li><span class="ico">⚡</span> Snel antwoorden = bonuspunten</li>
+      <li><span class="ico">💡</span> Na elke vraag krijg je uitleg</li>
+    </ul>
+    <button class="btn full" id="startBtn">Start de quiz ▶</button>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section id="quiz" class="screen" aria-label="Quiz">
+  <div class="card">
+    <div class="topbar mono">
+      <span id="qCounter">Vraag 1/10</span>
+      <span class="score-pill" id="scoreLive">0 punten</span>
+    </div>
+    <div class="progress"><div class="bar" id="progressBar"></div></div>
+    <div class="timer"><div class="bar" id="timerBar"></div></div>
+    <div class="topic" id="qTopic"></div>
+    <div class="question" id="qText"></div>
+    <div class="answers" id="answers"></div>
+    <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+    <button class="btn" id="nextBtn">Volgende vraag →</button>
+  </div>
+</section>
+
+<!-- UITSLAG -->
+<section id="result" class="screen" aria-label="Uitslag">
+  <div class="card">
+    <div class="badge" id="resBadge">🛡️</div>
+    <div class="big-score"><span id="resCorrect">0</span><span>/10 goed</span></div>
+    <div class="mono" style="color:var(--gold);margin-top:6px" id="resPoints">0 punten</div>
+    <div class="verdict" id="resVerdict"></div>
+    <p class="lead" id="resText"></p>
+    <div class="tips">
+      <h3>🔐 Zo bescherm je jezelf</h3>
+      <ul>
+        <li>Gebruik sterke, unieke wachtwoorden en een wachtwoordmanager.</li>
+        <li>Zet overal tweestapsverificatie (2FA) aan.</li>
+        <li>Geef nooit codes, pincodes of je BSN aan iemand die belt of appt.</li>
+        <li>Klik niet zomaar op links; check altijd de afzender.</li>
+        <li>Slachtoffer? Doe aangifte. Het is niet jouw schuld.</li>
+      </ul>
+    </div>
+    <div class="actions">
+      <button class="btn" id="retryBtn">Opnieuw spelen ↻</button>
+      <button class="btn secondary" id="shareBtn">Deel je score</button>
+    </div>
+  </div>
+  <footer>Gemaakt voor P2W6 Cyberethiek – mboRijnland</footer>
+</section>
+
+<script>
+  // ===== Vragen =====
+  // correct = index van het juiste antwoord in 'answers'
+  const QUESTIONS = [
+    {
+      topic: "Wat is cybercrime?",
+      q: "Wat is cybercrime?",
+      answers: ["Alleen het hacken van banken", "Elk misdrijf dat met of tegen ICT wordt gepleegd", "Gamen tijdens de les"],
+      correct: 1,
+      explain: "Cybercrime is elk misdrijf waarbij ICT wordt gebruikt of het doelwit is: van hacken en DDoS tot phishing en online oplichting."
+    },
+    {
+      topic: "Wat is cybercrime?",
+      q: "Je legt \"voor de grap\" de website van je school plat met een DDoS-aanval. Is dat strafbaar?",
+      answers: ["Nee, het is maar een grap", "Alleen als je ouder bent dan 18", "Ja, je kunt tot 2 jaar cel krijgen"],
+      correct: 2,
+      explain: "Een systeem ontoegankelijk maken is strafbaar, ook als het als grap bedoeld is. De maximale straf is 2 jaar cel."
+    },
+    {
+      topic: "Gevolgen voor slachtoffers",
+      q: "Wat is volgens politie en OM vaak de grootste schade bij slachtoffers van cybercrime?",
+      answers: ["Alleen geldverlies", "Vaak meer emotionele dan financiële schade", "Er is geen echte schade"],
+      correct: 1,
+      explain: "Slachtoffers voelen zich vaak onveilig, schamen zich of vertrouwen anderen niet meer. Die emotionele schade is vaak groter dan het geld."
+    },
+    {
+      topic: "Gevolgen voor daders",
+      q: "Wat kan een strafblad betekenen voor iemand die in de ICT wil werken?",
+      answers: ["Je krijgt misschien geen VOG en dus geen baan", "Niks, dat ziet niemand", "Je krijgt juist sneller een baan"],
+      correct: 0,
+      explain: "Voor veel ICT-banen heb je een VOG (Verklaring Omtrent het Gedrag) nodig. Met een strafblad voor cybercrime krijg je die vaak niet."
+    },
+    {
+      topic: "Gevolgen voor daders",
+      q: "Wat is Hack_Right?",
+      answers: ["Een bekende hackersgroep", "Een alternatieve straf voor jonge first offenders", "Een nieuwe game"],
+      correct: 1,
+      explain: "Hack_Right is een programma van OM, politie en reclassering voor jongeren (tot 23 jaar) die voor het eerst cybercrime pleegden. Ze leren hun talent legaal in te zetten."
+    },
+    {
+      topic: "Jezelf beschermen",
+      q: "Iemand belt namens \"de bank\" en vraagt om je pincode. Wat doe je?",
+      answers: ["Pincode geven, het is de bank", "Ophangen en zelf de bank bellen via het officiële nummer", "Alleen de laatste twee cijfers geven"],
+      correct: 1,
+      explain: "Een bank vraagt nooit om je pincode of codes. Hang op en bel zelf het nummer dat op je bankpas of de officiële website staat."
+    },
+    {
+      topic: "Jezelf beschermen",
+      q: "Welk wachtwoord is het sterkst?",
+      answers: ["Welkom123", "Jouw naam + geboortejaar", "PaarsFietsRegenKoffie!"],
+      correct: 2,
+      explain: "Een lange zin van losse woorden is sterk én makkelijk te onthouden. Namen, geboortejaren en 'Welkom123' worden in seconden gekraakt."
+    },
+    {
+      topic: "Jezelf beschermen",
+      q: "Wat is tweestapsverificatie (2FA)?",
+      answers: ["Een extra code naast je wachtwoord om in te loggen", "Twee keer je wachtwoord typen", "Een soort virusscanner"],
+      correct: 0,
+      explain: "Met 2FA heb je naast je wachtwoord nog een code nodig, bijvoorbeeld uit een app. Ook als je wachtwoord lekt, komt een hacker dan niet zomaar binnen."
+    },
+    {
+      topic: "ICT positief inzetten",
+      q: "Je vindt een lek in de website van een bedrijf. Wat is de ethische keuze?",
+      answers: ["Er gegevens mee downloaden", "Het op social media posten", "Het netjes melden bij het bedrijf (responsible disclosure)"],
+      correct: 2,
+      explain: "Bij responsible disclosure meld je het lek netjes, zodat het bedrijf het kan dichten. Sommige bedrijven geven daar zelfs een beloning voor (bug bounty)."
+    },
+    {
+      topic: "ICT positief inzetten",
+      q: "Hoe kun je legaal leren hacken?",
+      answers: ["Inbreken bij school om te oefenen", "Oefenen op platforms zoals HackTheBox en meedoen aan CTF's", "Dat kan niet legaal"],
+      correct: 1,
+      explain: "Op platforms zoals HackTheBox en TryHackMe en bij CTF-wedstrijden mag je legaal hacken. Zo bouw je skills op voor een baan als ethisch hacker."
+    }
+  ];
+
+  const TIME_PER_Q = 20; // seconden
+  const LETTERS = ["A", "B", "C", "D"];
+
+  // ===== Elementen =====
+  const $ = (id) => document.getElementById(id);
+  const screens = { start: $("start"), quiz: $("quiz"), result: $("result") };
+
+  let order = [];
+  let current = 0;
+  let correctCount = 0;
+  let points = 0;
+  let timerId = null;
+  let timeLeft = TIME_PER_Q;
+  let answered = false;
+
+  function show(name) {
+    Object.values(screens).forEach(s => s.classList.remove("active"));
+    screens[name].classList.add("active");
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ===== Quiz =====
+  function startQuiz() {
+    order = QUESTIONS.map(q => {
+      // antwoorden husselen en juiste index bijhouden
+      const opts = q.answers.map((text, i) => ({ text, ok: i === q.correct }));
+      return { ...q, opts: shuffle(opts) };
+    });
+    current = 0;
+    correctCount = 0;
+    points = 0;
+    show("quiz");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = order[current];
+    answered = false;
+    $("qCounter").textContent = `Vraag ${current + 1}/${order.length}`;
+    $("scoreLive").textContent = `${points} punten`;
+    $("progressBar").style.width = `${(current / order.length) * 100}%`;
+    $("qTopic").textContent = q.topic;
+    $("qText").textContent = q.q;
+    $("feedback").className = "feedback";
+    $("feedback").innerHTML = "";
+    $("nextBtn").classList.remove("show");
+
+    const box = $("answers");
+    box.innerHTML = "";
+    q.opts.forEach((opt, i) => {
+      const b = document.createElement("button");
+      b.className = "answer";
+      b.innerHTML = `<span class="letter">${LETTERS[i]}</span><span></span>`;
+      b.lastChild.textContent = opt.text;
+      b.addEventListener("click", () => choose(i));
+      box.appendChild(b);
+    });
+
+    startTimer();
+  }
+
+  function startTimer() {
+    clearInterval(timerId);
+    timeLeft = TIME_PER_Q;
+    const bar = $("timerBar");
+    bar.style.transition = "none";
+    bar.style.width = "100%";
+    bar.style.background = "var(--gold)";
+    timerId = setInterval(() => {
+      timeLeft -= 0.1;
+      const pct = Math.max(0, timeLeft / TIME_PER_Q) * 100;
+      bar.style.width = pct + "%";
+      if (timeLeft < 5) bar.style.background = "var(--red)";
+      if (timeLeft <= 0) {
+        clearInterval(timerId);
+        choose(-1); // tijd op
+      }
+    }, 100);
+  }
+
+  function choose(index) {
+    if (answered) return;
+    answered = true;
+    clearInterval(timerId);
+
+    const q = order[current];
+    const buttons = [...$("answers").children];
+    const correctIndex = q.opts.findIndex(o => o.ok);
+    const isRight = index === correctIndex;
+
+    buttons.forEach((b, i) => {
+      b.disabled = true;
+      if (i === correctIndex) b.classList.add("correct");
+      else if (i === index) b.classList.add("wrong");
+    });
+
+    const fb = $("feedback");
+    if (isRight) {
+      correctCount++;
+      const bonus = Math.round(Math.max(0, timeLeft) * 5); // max 100 bonus
+      points += 100 + bonus;
+      fb.className = "feedback show good";
+      fb.innerHTML = `<strong>✅ Goed! +${100 + bonus} punten</strong>`;
+    } else {
+      fb.className = "feedback show bad";
+      fb.innerHTML = `<strong>${index === -1 ? "⏰ Tijd is op!" : "❌ Helaas, fout."}</strong>`;
+    }
+    fb.appendChild(document.createTextNode(q.explain));
+
+    $("scoreLive").textContent = `${points} punten`;
+    $("nextBtn").textContent = current === order.length - 1 ? "Bekijk je uitslag →" : "Volgende vraag →";
+    $("nextBtn").classList.add("show");
+    $("nextBtn").focus();
+  }
+
+  function next() {
+    current++;
+    if (current < order.length) renderQuestion();
+    else showResult();
+  }
+
+  // ===== Uitslag =====
+  function showResult() {
+    $("progressBar").style.width = "100%";
+    $("resCorrect").textContent = correctCount;
+    $("resPoints").textContent = `${points} punten`;
+
+    let badge, verdict, text;
+    if (correctCount >= 9) {
+      badge = "🦸"; verdict = "Cyberheld!";
+      text = "Jij bent een echte helper. Je weet wat cybercrime is, kent de gevolgen en weet hoe je jezelf en anderen beschermt.";
+      confetti();
+    } else if (correctCount >= 6) {
+      badge = "🛡️"; verdict = "Goede helper";
+      text = "Je weet al veel! Lees de tips hieronder nog eens door, dan word je een echte cyberheld.";
+    } else if (correctCount >= 3) {
+      badge = "🧑‍💻"; verdict = "Op weg";
+      text = "Je weet al wat, maar er valt nog genoeg te leren. Speel nog een keer en lees de uitleg goed.";
+    } else {
+      badge = "⚠️"; verdict = "Pas op!";
+      text = "Je loopt nog risico online. Lees de tips hieronder en probeer het opnieuw.";
+    }
+    $("resBadge").textContent = badge;
+    $("resVerdict").textContent = verdict;
+    $("resText").textContent = text;
+    show("result");
+  }
+
+  function confetti() {
+    const colors = ["#39ff88", "#3ec7ff", "#ffcc4d", "#ff4d6d"];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 2 + Math.random() * 2 + "s";
+      c.style.animationDelay = Math.random() * 0.8 + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5000);
+    }
+  }
+
+  async function share() {
+    const text = `Ik had ${correctCount}/10 goed (${points} punten) bij de cyberquiz "Hacker of Helper?". Kun jij het beter?`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Hacker of Helper?", text, url: location.href });
+      } else {
+        await navigator.clipboard.writeText(text + " " + location.href);
+        $("shareBtn").textContent = "Gekopieerd! ✔";
+        setTimeout(() => $("shareBtn").textContent = "Deel je score", 2000);
+      }
+    } catch (e) { /* gebruiker annuleerde */ }
+  }
+
+  $("startBtn").addEventListener("click", startQuiz);
+  $("nextBtn").addEventListener("click", next);
+  $("retryBtn").addEventListener("click", startQuiz);
+  $("shareBtn").addEventListener("click", share);
+
+  // Toetsen A/B/C of 1/2/3 tijdens de quiz
+  document.addEventListener("keydown", (e) => {
+    if (!screens.quiz.classList.contains("active")) return;
+    const k = e.key.toUpperCase();
+    const map = { A: 0, B: 1, C: 2, "1": 0, "2": 1, "3": 2 };
+    if (!answered && k in map) choose(map[k]);
+    else if (answered && (e.key === "Enter")) { e.preventDefault(); next(); }
+  });
+
+  // ===== Matrix-regen op de achtergrond =====
+  (function matrix() {
+    const cv = $("matrix");
+    const ctx = cv.getContext("2d");
+    const chars = "01アイウエオカキクケコ<>/{}#$";
+    let cols, drops;
+    const size = 16;
+    function resize() {
+      cv.width = innerWidth;
+      cv.height = innerHeight;
+      cols = Math.floor(cv.width / size);
+      drops = Array(cols).fill(0).map(() => Math.random() * -50);
+    }
+    resize();
+    addEventListener("resize", resize);
+    setInterval(() => {
+      ctx.fillStyle = "rgba(10,15,20,0.12)";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "#39ff88";
+      ctx.font = size + "px monospace";
+      for (let i = 0; i < cols; i++) {
+        const ch = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(ch, i * size, drops[i] * size);
+        if (drops[i] * size > cv.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      }
+    }, 60);
+  })();
+</script>
+</body>
+</html>
